@@ -14,6 +14,7 @@
       {
         packages.flexatx = pkgs.callPackage ./10rack/flexatx { };
         packages.hdd = pkgs.callPackage ./10rack/hdd { };
+        packages.framework = pkgs.callPackage ./10rack/framework { };
 
         devShell = pkgs.mkShell {
           packages = with pkgs; [ openscad ];
