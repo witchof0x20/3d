@@ -52,6 +52,11 @@ arm_d = 18;
 arm_reach = 35;       // horizontal distance from the cup's back to the pole axis
 arm_angle = 45;       // arm slope (deg above horizontal, rising toward the pole)
 pole_fillet = 8;      // flare where the pole meets the base
+flare_r = 20;         // radius where the arm's root meets the cup's back
+flare_len = 28;       // how far along the arm the root eases into the arm
+cup_back_r = 2.5;     // round on the cup's back edge
+crotch_arm = 30;      // fillet under the pole/arm joint: reach along the arm
+crotch_pole = 55;     //   and down the pole
 
 base_w = 90;
 base_front = -40;     // Y of the base's front edge
@@ -91,8 +96,52 @@ module base() {
         linear_extrude(base_t) rounded_rect(base_w, base_front, base_back, base_r);
 }
 
+// Cup with a softly rounded rim: 1 mm round on the front edge, cup_back_r
+// on the back edge.
 module cup_solid() {
-    cup_frame() rotate([-90, 0, 0]) cylinder(r = cup_r, h = cup_depth, $fn = 128);
+    cup_frame() rotate([-90, 0, 0]) rotate_extrude($fn = 128)
+        hull() {
+            square([1, cup_depth]);
+            translate([cup_r - 1, 1]) circle(r = 1, $fn = 24);
+            translate([cup_r - cup_back_r, cup_depth - cup_back_r]) circle(r = cup_back_r, $fn = 24);
+        }
+}
+
+// Flared root where the arm grows out of the cup's back: a run of balls
+// along the arm whose radius eases from flare_r down to the arm's, hulled
+// pairwise, starting from a disc on the cup's back. Clipped so nothing
+// pokes through the front of the cup.
+module arm_flare() {
+    steps = 16;
+    ra = arm_d / 2;
+    function r(k) = ra + (flare_r - ra) * pow(1 - k / steps, 2);
+    function p(k) = A + u * (flare_len * k / steps);
+    intersection() {
+        union() {
+            hull() {
+                cup_frame() translate([0, cup_depth - 0.5, 0]) rotate([-90, 0, 0])
+                    cylinder(r = flare_r, h = 0.5);
+                translate(p(1)) sphere(r = r(1));
+            }
+            for (k = [1 : steps - 1]) hull() {
+                translate(p(k)) sphere(r = r(k));
+                translate(p(k + 1)) sphere(r = r(k + 1));
+            }
+        }
+        cup_frame() translate([-100, cup_depth - 1, -100]) cube([200, 200, 200]);
+    }
+}
+
+// Fillet in the crotch under the pole/arm joint: chords from a point f of
+// the way down the arm leg to a point 1 - f of the way down the pole leg.
+// Their envelope is a smooth curve tangent to both rods (string-art style).
+module crotch_fillet() {
+    steps = 16;
+    d = min(arm_d, pole_d) * 0.9;
+    for (k = [0 : steps]) {
+        f = k / steps;
+        capsule(B - u * (crotch_arm * f), B - [0, 0, crotch_pole * (1 - f)], d);
+    }
 }
 
 module cup_cuts() {
@@ -115,6 +164,8 @@ module frame_solid() {
     // stays behind the cup's face
     capsule(A + u * (arm_d / 2), B, arm_d);
     capsule([0, pole_y, -base_t / 2], B, pole_d);
+    arm_flare();
+    crotch_fillet();
     translate([0, pole_y, 0])
         cylinder(r1 = pole_d/2 + pole_fillet, r2 = pole_d/2, h = pole_fillet);
 }
