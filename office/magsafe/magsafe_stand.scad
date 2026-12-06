@@ -35,7 +35,9 @@ puck_height = 95;     // puck centre above the base top, measured along the post
 post_w = 30;
 post_t = 8;
 cup_wall = 3.0;       // ring around the puck
-cup_floor = post_t - pocket_depth;  // material behind the puck; cup is flush with the post
+cup_floor = 3.0;      // material behind the puck
+standoff = 15;        // gap between the cup's back and the post's front
+neck_d = 24;          // round neck joining the cup to the post
 
 base_w = 100;
 base_front = -30;     // Y of base front edge
@@ -56,6 +58,7 @@ pocket_r = puck_d / 2 + puck_clear;
 cup_r = pocket_r + cup_wall;
 cup_depth = pocket_depth + cup_floor;
 puck_z = puck_height;
+post_y = cup_depth + standoff;  // post front, in the leaning frame
 
 // Place children in the post's leaning frame.
 module leaning() { rotate([-tilt, 0, 0]) children(); }
@@ -70,14 +73,25 @@ module base() {
         linear_extrude(base_t) rounded_rect(base_w, base_front, base_back, base_r);
 }
 
-// Cup + post in the leaning frame, before cutting.
-module upper_solid() {
-    // cup disk, front face at y = 0
+// Cup disk, front face at y = 0, in the leaning frame.
+module cup_solid() {
     translate([0, 0, puck_z]) rotate([-90, 0, 0])
         cylinder(r = cup_r, h = cup_depth);
-    // post: runs from below the base top up to the cup centre
-    translate([-post_w/2, 0, -base_t - 10])
-        cube([post_w, post_t, puck_z + base_t + 10]);
+}
+
+// Cup, neck and post in the leaning frame, before cutting. The cup stands
+// off the post on the neck, so there is air above and below the joint.
+module upper_solid() {
+    cup_solid();
+    translate([0, cup_depth - eps, puck_z]) rotate([-90, 0, 0])
+        cylinder(d = neck_d, h = standoff + 2 * eps);
+    // post: from below the base top to a rounded end behind the cup centre
+    hull() {
+        translate([-post_w/2, post_y, -base_t - 10])
+            cube([post_w, post_t, puck_z + base_t + 10]);
+        translate([0, post_y, puck_z]) rotate([-90, 0, 0])
+            cylinder(d = post_w, h = post_t);
+    }
 }
 
 module upper_cuts() {
@@ -89,17 +103,17 @@ module upper_cuts() {
     // cable exit slot through the bottom of the rim
     translate([-cable_exit_w/2, -eps, puck_z - cup_r - 1])
         cube([cable_exit_w, pocket_depth + eps, cup_r + 1]);
-    // cable groove down the post's front face
-    translate([-cable_w/2, -eps, -base_t])
-        cube([cable_w, cable_depth + eps, puck_z - pocket_r + base_t]);
+    // cable groove down the post's front face, stopping below the neck
+    translate([-cable_w/2, post_y - eps, -base_t])
+        cube([cable_w, cable_depth + eps, puck_z - neck_d/2 - 3 + base_t]);
 }
 
 // Open-topped groove in the base top: forward out of the post, sideways
 // past the post, then straight to the back edge.
 module base_groove() {
     side_x = post_w/2 + 6;
-    fwd_y = -cable_w/2 - 2;
-    pts = [[0, cable_depth/2], [0, fwd_y], [side_x, fwd_y], [side_x, base_back + 5]];
+    fwd_y = post_y - cable_w/2 - 2;
+    pts = [[0, post_y + cable_depth/2], [0, fwd_y], [side_x, fwd_y], [side_x, base_back + 5]];
     for (i = [0 : len(pts) - 2])
         hull() for (p = [pts[i], pts[i + 1]])
             translate([p[0], p[1], -cable_depth]) cylinder(d = cable_w, h = cable_depth + eps, $fn = 32);
@@ -107,9 +121,9 @@ module base_groove() {
 
 module gusset() {
     hull() {
-        translate([-gusset_w/2, post_t * cos(tilt) - 1, -1])
+        translate([-gusset_w/2, (post_y + post_t) * cos(tilt) - 1, -1])
             cube([gusset_w, gusset_len, 1]);
-        leaning() translate([-gusset_w/2, post_t - 1, 0])
+        leaning() translate([-gusset_w/2, post_y + post_t - 1, 0])
             cube([gusset_w, 1, gusset_h]);
     }
 }
@@ -140,7 +154,7 @@ module fit_test() {
     t = pocket_depth + 1;
     intersection() {
         translate([0, 0, t]) rotate([-90, 0, 0]) translate([0, 0, -puck_z])
-            difference() { upper_solid(); upper_cuts(); }
+            difference() { cup_solid(); upper_cuts(); }
         translate([-50, -50, 0]) cube([100, 100, t]);
     }
 }
