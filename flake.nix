@@ -17,6 +17,7 @@
         packages.framework = pkgs.callPackage ./10rack/framework { };
         packages.meanwell = pkgs.callPackage ./10rack/meanwell { };
         packages.magsafe = pkgs.callPackage ./office/magsafe { };
+        packages.headphone = pkgs.callPackage ./office/headphone { };
 
         devShell = pkgs.mkShell {
           packages = with pkgs; [ openscad ];
