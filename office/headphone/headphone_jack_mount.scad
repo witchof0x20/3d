@@ -20,10 +20,13 @@
 // The barrel can't move along its axis either way, clamp or no clamp:
 //   - plugging in pushes its back shoulder against the end of the pocket,
 //     where the trough narrows to the cable;
-//   - unplugging pulls its front face against a thin lip at the front.
+//   - unplugging pulls its front face against a thin lip at the front. The
+//     body's lip only covers the top half (the trough is open below), so
+//     the jaw carries a stop that stands up in front of the bottom half;
+//     together they make a hole just big enough for the plug.
 //
-// To load: back the screw off about one turn, swing the jaw aside round the
-// screw, push the barrel and cable up into the trough, swing the jaw back
+// To load: back the screw off about one turn, swing the jaw's front end out
+// forward round the screw, push the barrel and cable up into the trough, swing the jaw back
 // under it and tighten.
 //
 // Coordinates: the parts are modelled the way they print. For the body that
@@ -64,6 +67,10 @@ jaw_t = 6.0;          // jaw thickness
 jaw_r = 8.0;          // jaw half-width (along the cable)
 rib_r = 1.5;          // fulcrum rib radius
 rib_seat = 0.8;       // how far the rib sits into its notch in the jaw
+stop_lip = 1.0;       // how far the jaw's front stop overlaps the barrel's face
+                      // (radially). Same trade-off as front_lip.
+stop_fwd = 1.2;       // how far the stop stands out in front of the body
+stop_w = 14.0;        // stop and arm width
 
 /* [Screw] */
 screw_d = 10.0;       // thread outer diameter
@@ -108,6 +115,13 @@ screw_len = jaw_t + jaw_gap + hole_depth - 2.5;
 // V groove with walls 30 degrees off the jaw face: the nominal barrel touches
 // it at +-30 degrees from its lowest point.
 v_depth = barrel_r / sin(60) - 0.8 * barrel_r;
+
+stop_r = barrel_r - stop_lip;                // opening left for the plug
+stop_h = 0.8 * barrel_r;                     // stop reaches up to the barrel's axis
+// The part of the stop behind the body's front face has to fit up the lip
+// opening, and stops short of where its corners would thin to nothing.
+stop_in_w = 2 * (pocket_r - front_lip) - 0.6;
+stop_in_h = stop_h - stop_r / 2;
 
 // --- helpers -------------------------------------------------------------
 
@@ -170,24 +184,40 @@ module body() {
 // Z = 0 is the face the screw head bears on; the grooved face is on top.
 module jaw() {
     difference() {
-        linear_extrude(jaw_t) hull() {
-            translate([screw_x, screw_y]) circle(r = jaw_r);
-            translate([corner_r, screw_y]) {
-                translate([0, jaw_r - corner_r]) circle(r = corner_r);
-                translate([0, corner_r - jaw_r]) circle(r = corner_r);
+        union() {
+            linear_extrude(jaw_t) hull() {
+                translate([screw_x, screw_y]) circle(r = jaw_r);
+                translate([corner_r, screw_y]) {
+                    translate([0, jaw_r - corner_r]) circle(r = corner_r);
+                    translate([0, corner_r - jaw_r]) circle(r = corner_r);
+                }
             }
+            // arm forward under the barrel to the front stop
+            translate([axis_x - stop_w / 2, -stop_fwd, 0])
+                cube([stop_w, screw_y + stop_fwd, jaw_t]);
         }
         translate([screw_x, screw_y, -1])
             cylinder(d = screw_d + 0.8, h = jaw_t + 2);
         // V groove for the barrel
-        translate([axis_x, screw_y - jaw_r - 1, jaw_t]) rotate([-90, 0, 0])
-            linear_extrude(2 * jaw_r + 2)
+        translate([axis_x, pocket_y0, jaw_t]) rotate([-90, 0, 0])
+            linear_extrude(screw_y + jaw_r + 1 - pocket_y0)
                 polygon([[0, v_depth],
                          [-(v_depth + 1) / tan(30), -1],
                          [(v_depth + 1) / tan(30), -1]]);
         // notch the fulcrum rib sits in
         translate([rib_x, screw_y - jaw_r - 1, jaw_t - jaw_gap + rib_h - rib_r])
             rotate([-90, 0, 0]) cylinder(r = rib_r + 0.25, h = 2 * jaw_r + 2);
+    }
+    // front stop: stands in front of the lower half of the barrel's face
+    difference() {
+        union() {
+            translate([axis_x - stop_w / 2, -stop_fwd, jaw_t - eps])
+                cube([stop_w, stop_fwd, stop_h + eps]);
+            translate([axis_x - stop_in_w / 2, -eps, jaw_t - eps])
+                cube([stop_in_w, pocket_y0 + eps, stop_in_h + eps]);
+        }
+        translate([axis_x, -stop_fwd - 1, jaw_t + stop_h]) rotate([-90, 0, 0])
+            cylinder(r = stop_r, h = stop_fwd + pocket_y0 + 2);
     }
 }
 
