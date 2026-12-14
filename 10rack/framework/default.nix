@@ -9,7 +9,7 @@ stdenvNoCC.mkDerivation {
 
   buildPhase = ''
     runHook preBuild
-    for part in frame sled; do
+    for part in frame sled wifi_tab; do
       openscad -o "framework_$part.stl" -D "part=\"$part\"" framework_mount.scad
     done
     runHook postBuild
